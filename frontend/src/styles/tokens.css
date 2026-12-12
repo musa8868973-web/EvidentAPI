@@ -1,0 +1,22 @@
+/* Official EvidentAPI design tokens (README 26.10). Single source of truth for colors. */
+:root {
+  --surface-canvas: #f4f7f7;
+  --surface-card: #fcfdfd;
+  --surface-nav: #0e1a1e;
+  --surface-nav-elevated: #152429;
+  --border-hairline: #e2e8ea;
+
+  --ink-primary: #11181c;
+  --ink-secondary: #4b5b62;
+  --ink-muted: #76878e;
+
+  --accent-teal: #1d6f72;
+  --accent-teal-soft: #e6f3f2;
+  --accent-slate-blue: #3b5b76;
+
+  --status-ok: #1b7a6e;
+  --status-warn-bg: #fdf3dc;
+  --status-warn-fg: #a86b14;
+  --status-alert-bg: #fde8e6;
+  --status-alert-fg: #c24136;
+}

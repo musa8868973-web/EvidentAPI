@@ -1,0 +1,43 @@
+# Local development and test services ONLY. Never use this file for deployment.
+# PostgreSQL and Redis are bound to 127.0.0.1, so they are not reachable from other hosts.
+#
+#   cd infrastructure
+#   docker compose -f docker-compose.dev.yml --env-file ../.env up -d
+#
+# The test suite creates and resets its own dedicated database (`evidentapi_test` on a local
+# host, with `ALLOW_TEST_DB_RESET=1`) using TEST_DATABASE_URL; it never touches POSTGRES_DB.
+
+name: evidentapi-dev
+
+services:
+  db:
+    image: postgres:16-alpine
+    command: ["postgres", "-c", "max_connections=100"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    # Ephemeral: no persistence in development.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata_dev:

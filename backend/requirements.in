@@ -1,0 +1,16 @@
+# Direct runtime dependencies (README section 6). Edit this file, then regenerate the lock:
+#   uv pip compile requirements.in --python-version 3.14 --universal --generate-hashes -o requirements.txt
+fastapi
+uvicorn[standard]
+sqlalchemy>=2.0,<2.1
+asyncpg            # async driver: FastAPI request handling, Alembic
+psycopg[binary]>=3.2  # sync driver: standard Celery tasks
+alembic
+pydantic>=2.7
+pydantic-settings
+redis
+celery
+httpx
+argon2-cffi
+cryptography
+reportlab

@@ -1,0 +1,8 @@
+# Runtime + dev/test tooling. Constrained by the runtime lock so both resolve identically:
+#   uv pip compile requirements-dev.in --python-version 3.14 --universal --generate-hashes -o requirements-dev.txt
+-r requirements.in
+-c requirements.txt
+pytest
+pytest-asyncio
+ruff
+fakeredis

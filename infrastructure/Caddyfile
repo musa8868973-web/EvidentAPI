@@ -1,0 +1,12 @@
+# Edge reverse proxy: HTTPS termination and routing (README section 8).
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy frontend:80
+	}
+}

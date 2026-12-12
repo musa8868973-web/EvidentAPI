@@ -165,17 +165,23 @@ The MVP should remain focused on monitoring, incident management, and SLA report
 
 # 6. Technology Stack
 
+> Decisions made after the initial review are recorded in [`docs/decisions.md`](docs/decisions.md) and take precedence where they differ.
+
 The project will use a Python-based backend with a React frontend.
 
 | Layer | Technology | Responsibility |
 |---|---|---|
 | Backend | Python | Application development |
 | API Framework | FastAPI | REST API |
-| Frontend | React | User interface |
+| Frontend | React 19 (Vite 7) | User interface |
 | Frontend Language | TypeScript | Type safety |
-| Styling | Tailwind CSS | UI styling |
+| Styling | Tailwind CSS 4 | UI styling |
+| Routing | React Router | Client-side routing |
+| Server State | TanStack Query | API data fetching and caching |
+| Fonts | Self-hosted via @fontsource | Inter, JetBrains Mono |
 | Database | PostgreSQL | Persistent storage |
-| ORM | SQLAlchemy 2.0 | Database operations |
+| ORM | SQLAlchemy 2.0 | Database operations (async sessions in FastAPI, sync sessions in Celery) |
+| DB Drivers | asyncpg, psycopg 3 | Async API access, sync Celery access |
 | Migrations | Alembic | Schema versioning |
 | Message Broker | Redis | Background job transport |
 | Task Queue | Celery | Background execution |
@@ -228,7 +234,7 @@ flowchart TD
     REDIS[(Redis)]
 
     SCHEDULER[Monitoring Scheduler]
-    DISPATCHER[Job Dispatcher]
+    DISPATCHER[Outbox Relay]
     WORKERS[Celery Workers]
     AGENTS[Regional Probe Agents]
 
@@ -245,15 +251,16 @@ flowchart TD
     API <--> DB
 
     SCHEDULER --> DB
-    SCHEDULER --> DISPATCHER
+    AGENTS -->|HTTPS: lease jobs| API
+    AGENTS -->|HTTPS: submit results| API
+    API --> RESULTS
+    RESULTS -->|check + outbox event, one transaction| DB
+
+    DB --> DISPATCHER
     DISPATCHER --> REDIS
     REDIS --> WORKERS
 
-    WORKERS --> AGENTS
-    AGENTS --> RESULTS
-    RESULTS --> DB
-
-    RESULTS --> INCIDENTS
+    WORKERS --> INCIDENTS
     INCIDENTS --> UPTIME
 
     INCIDENTS --> ALERTS
@@ -405,8 +412,8 @@ flowchart TB
     SCHEDULER --> DB
     SCHEDULER --> REDIS
     REDIS --> WORKER
-    WORKER --> AGENT
-    AGENT --> DB
+    WORKER --> DB
+    AGENT -->|HTTPS, authenticated| API
 ```
 
 This initial setup provides a cost-efficient environment for development and beta testing.
@@ -440,6 +447,8 @@ Additional VPS instances will be introduced as the customer base and infrastruct
 ---
 
 # 9. Database Architecture
+
+> Required schema changes identified since this section was written are listed in [`docs/database.md`](docs/database.md).
 
 PostgreSQL is the primary relational database.
 
@@ -687,21 +696,24 @@ The monitoring lifecycle is one of the most important components.
 sequenceDiagram
     participant S as Scheduler
     participant DB as PostgreSQL
-    participant R as Redis
-    participant W as Worker
     participant P as Probe Agent
-    participant I as Incident Engine
+    participant A as FastAPI
+    participant W as Worker
 
-    S->>DB: Find due monitors
-    S->>DB: Create monitoring jobs
-    S->>R: Dispatch jobs
-    R->>W: Deliver job
-    W->>P: Assign job
+    S->>DB: Find due monitors, create probe jobs
+    P->>A: Lease jobs (HTTPS, agent token)
+    A->>DB: Lease job
     P->>P: Execute HTTP check
-    P->>DB: Submit authenticated result
-    DB->>I: Process check result
-    I->>DB: Update incident state
+    P->>A: Submit result (HTTPS)
+    A->>DB: Persist check + outbox event (one transaction)
+    W->>DB: Claim outbox event
+    W->>DB: Evaluate incident state, record alert events
+    W->>DB: Mark event processed
 ```
+
+> Updated by decisions 16, 17 and 23 (`docs/decisions.md`): agents are pull-based over HTTPS,
+> never touch PostgreSQL or Redis, and results are processed through a transactional outbox.
+> See `docs/architecture.md`.
 
 ### Job Execution Principles
 
@@ -1023,7 +1035,8 @@ api-monitoring-saas/
 │   │   │   └── tasks.py
 │   │   │
 │   │   ├── db/
-│   │   │   ├── session.py
+│   │   │   ├── session.py        # async (FastAPI)
+│   │   │   ├── sync_session.py   # sync (Celery)
 │   │   │   ├── base.py
 │   │   │   └── dependencies.py
 │   │   │
@@ -1050,7 +1063,8 @@ api-monitoring-saas/
 │   │   └── test_ssrf.py
 │   │
 │   ├── alembic.ini
-│   ├── requirements.txt
+│   ├── requirements.in / requirements.txt            # runtime, hash-locked
+│   ├── requirements-dev.in / requirements-dev.txt    # runtime + dev tools, hash-locked
 │   └── Dockerfile
 │
 ├── frontend/
@@ -1063,7 +1077,8 @@ api-monitoring-saas/
 │   │   ├── types/
 │   │   ├── context/
 │   │   └── App.tsx
-│   ├── package.json
+│   ├── package.json / package-lock.json
+│   ├── Caddyfile             # SPA fallback for the frontend container
 │   └── Dockerfile
 │
 ├── infrastructure/
@@ -1075,7 +1090,8 @@ api-monitoring-saas/
 │   ├── architecture.md
 │   ├── security.md
 │   ├── database.md
-│   └── api.md
+│   ├── api.md
+│   └── decisions.md
 │
 ├── .env.example
 ├── .gitignore
@@ -1258,6 +1274,12 @@ FRONTEND_URL=http://localhost:5173
 COOKIE_SECURE=false
 
 PROBE_REGION=local
+
+# Connection pool budget; see docs/architecture.md
+DB_API_POOL_SIZE=5
+DB_API_MAX_OVERFLOW=5
+DB_WORKER_POOL_SIZE=1
+DB_WORKER_MAX_OVERFLOW=1
 ```
 
 These values are placeholders.
@@ -1276,7 +1298,7 @@ python -m venv venv
 # Windows
 venv\Scripts\activate
 
-pip install -r requirements.txt
+pip install --require-hashes -r requirements-dev.txt
 
 uvicorn app.main:app --reload
 ```
@@ -1286,7 +1308,7 @@ Frontend:
 ```bash
 cd frontend
 
-npm install
+npm ci
 
 npm run dev
 ```
@@ -1299,11 +1321,26 @@ cd backend
 alembic upgrade head
 ```
 
-Run tests:
+In Docker, migrations are a separate explicit step (they never run on API start):
 
 ```bash
-pytest
+cd infrastructure
+docker compose --env-file ../.env --profile tools run --rm migrate
 ```
+
+Run tests (database tests need PostgreSQL; the test database name must end in `_test`):
+
+```bash
+cd infrastructure
+docker compose -f docker-compose.dev.yml --env-file ../.env up -d   # PostgreSQL + Redis on 127.0.0.1
+
+cd ../backend
+export TEST_DATABASE_URL=postgresql+asyncpg://<user>:<password>@127.0.0.1:5432/monitoring_test
+pytest                       # without TEST_DATABASE_URL, database tests are skipped
+REQUIRE_DB_TESTS=1 pytest    # CI mode: missing database is a failure, not a skip
+```
+
+The harness creates and resets the `_test` database itself; see `docs/architecture.md` section 6.
 
 Run code quality checks:
 
@@ -1617,7 +1654,7 @@ Use modern, professional, highly readable fonts.
 
 | Element | Font |
 |---|---|
-| Headings | Inter / Manrope |
+| Headings | Inter |
 | Body Text | Inter |
 | Buttons and Labels | Inter |
 | Monitoring Metrics | JetBrains Mono |

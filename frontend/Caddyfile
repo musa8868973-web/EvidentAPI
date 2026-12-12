@@ -1,0 +1,8 @@
+# Static file server for the built SPA. Unknown paths fall back to index.html so
+# client-side (React Router) routes survive a refresh. /api/* never reaches this
+# container: the edge Caddy (infrastructure/Caddyfile) routes it to the API.
+:80 {
+	root * /usr/share/caddy
+	try_files {path} /index.html
+	file_server
+}

@@ -1,0 +1,2 @@
+# Standalone probe agent dependencies (no control-plane app.* imports).
+httpx

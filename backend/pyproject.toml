@@ -1,0 +1,20 @@
+# Tool configuration only (ruff, pytest). Dependencies live in requirements*.txt.
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+markers = [
+    "db: needs a real PostgreSQL (TEST_DATABASE_URL); skipped locally if unset, fails if REQUIRE_DB_TESTS=1",
+]

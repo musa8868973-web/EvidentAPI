@@ -1,0 +1,72 @@
+"""FastAPI application entry point."""
+
+from fastapi import FastAPI, Request, status
+from fastapi.responses import JSONResponse
+
+from app.api.router import api_router
+from app.core.exceptions import (
+    AuthenticationError,
+    AuthorizationError,
+    ConflictError,
+    DomainValidationError,
+    NotFoundError,
+    RateLimitError,
+    ServiceUnavailableError,
+)
+
+
+def create_app() -> FastAPI:
+    application = FastAPI(
+        title="EvidentAPI",
+        description="Enterprise API Monitoring & Reliability Platform",
+        version="0.1.0",
+        openapi_url="/api/v1/openapi.json",
+        docs_url="/api/v1/docs",
+    )
+
+    @application.exception_handler(AuthenticationError)
+    async def _auth_error(_request: Request, exc: AuthenticationError) -> JSONResponse:
+        return JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": str(exc)})
+
+    @application.exception_handler(AuthorizationError)
+    async def _authz_error(_request: Request, exc: AuthorizationError) -> JSONResponse:
+        return JSONResponse(status_code=status.HTTP_403_FORBIDDEN, content={"detail": str(exc)})
+
+    @application.exception_handler(NotFoundError)
+    async def _not_found(_request: Request, exc: NotFoundError) -> JSONResponse:
+        return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"detail": str(exc)})
+
+    @application.exception_handler(ConflictError)
+    async def _conflict(_request: Request, exc: ConflictError) -> JSONResponse:
+        return JSONResponse(status_code=status.HTTP_409_CONFLICT, content={"detail": str(exc)})
+
+    @application.exception_handler(DomainValidationError)
+    async def _domain_validation(_request: Request, exc: DomainValidationError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content={"detail": str(exc)},
+        )
+
+    @application.exception_handler(RateLimitError)
+    async def _rate_limit(_request: Request, exc: RateLimitError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            content={"detail": str(exc)},
+            headers={"Retry-After": str(exc.retry_after)},
+        )
+
+    @application.exception_handler(ServiceUnavailableError)
+    async def _service_unavailable(
+        _request: Request, exc: ServiceUnavailableError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": str(exc)},
+        )
+
+    application.include_router(api_router)
+    return application
+
+
+app = create_app()
+
