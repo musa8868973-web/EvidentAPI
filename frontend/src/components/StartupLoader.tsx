@@ -7,7 +7,17 @@ interface StartupLoaderProps {
 
 export function StartupLoader({ isReady }: StartupLoaderProps) {
   const [fontsReady, setFontsReady] = useState(false);
+  const [minDisplayDone, setMinDisplayDone] = useState(() =>
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+  );
   const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    if (minDisplayDone) return;
+    const timer = window.setTimeout(() => setMinDisplayDone(true), 750);
+    return () => window.clearTimeout(timer);
+  }, [minDisplayDone]);
 
   useEffect(() => {
     let active = true;
@@ -29,7 +39,7 @@ export function StartupLoader({ isReady }: StartupLoaderProps) {
     };
   }, []);
 
-  const canHide = isReady && fontsReady;
+  const canHide = isReady && fontsReady && minDisplayDone;
 
   useEffect(() => {
     if (!canHide || dismissed) return;
