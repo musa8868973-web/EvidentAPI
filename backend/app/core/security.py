@@ -105,9 +105,47 @@ def verify_csrf_token(
 def extract_origin(url: str) -> str | None:
     """Return normalized `scheme://netloc` for an Origin or URL, or None if invalid."""
     parsed = urlparse(url)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc or "*" in parsed.netloc:
         return None
     return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
+
+
+def _normalize_configured_origin(raw: str) -> str | None:
+    cleaned = raw.strip().rstrip("/")
+    if not cleaned:
+        return None
+    if "://" not in cleaned:
+        scheme = (
+            "http"
+            if cleaned.startswith(("localhost", "127.0.0.1", "[::1]"))
+            else "https"
+        )
+        cleaned = f"{scheme}://{cleaned}"
+    return extract_origin(cleaned)
+
+
+def build_allowed_origins(
+    *,
+    frontend_url: str,
+    additional_cors_origins: str = "",
+    vercel_url: str = "",
+    vercel_branch_url: str = "",
+    vercel_production_url: str = "",
+) -> list[str]:
+    """Build deduplicated, validated allowed origins for CORS and Origin checks."""
+    candidates: list[str] = [
+        frontend_url,
+        *additional_cors_origins.split(","),
+        vercel_production_url,
+        vercel_branch_url,
+        vercel_url,
+    ]
+    origins: list[str] = []
+    for item in candidates:
+        normalized = _normalize_configured_origin(item)
+        if normalized is not None and normalized not in origins:
+            origins.append(normalized)
+    return origins
 
 
 def is_valid_request_origin(
@@ -120,7 +158,9 @@ def is_valid_request_origin(
     """Strictly validate request Origin (or Referer origin if Origin is absent)."""
     candidates = allowed_origins if allowed_origins is not None else [allowed_frontend_url]
     expected_origins = [
-        normalized for item in candidates if (normalized := extract_origin(item)) is not None
+        normalized
+        for item in candidates
+        if (normalized := _normalize_configured_origin(item)) is not None
     ]
     if not expected_origins:
         return False

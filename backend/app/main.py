@@ -16,6 +16,7 @@ from app.core.exceptions import (
     RateLimitError,
     ServiceUnavailableError,
 )
+from app.core.security import build_allowed_origins
 
 
 def create_app() -> FastAPI:
@@ -67,18 +68,13 @@ def create_app() -> FastAPI:
             content={"detail": str(exc)},
         )
 
-    cors_origins: list[str] = []
-    raw_origins = [
-        os.getenv("FRONTEND_URL", "http://localhost:5173"),
-        *os.getenv("ADDITIONAL_CORS_ORIGINS", "").split(","),
-    ]
-    vercel_url = os.getenv("VERCEL_URL", "").strip()
-    if vercel_url:
-        raw_origins.append(f"https://{vercel_url}")
-    for origin in raw_origins:
-        cleaned = origin.strip().rstrip("/")
-        if cleaned and cleaned not in cors_origins:
-            cors_origins.append(cleaned)
+    cors_origins = build_allowed_origins(
+        frontend_url=os.getenv("FRONTEND_URL", "http://localhost:5173"),
+        additional_cors_origins=os.getenv("ADDITIONAL_CORS_ORIGINS", ""),
+        vercel_url=os.getenv("VERCEL_URL", ""),
+        vercel_branch_url=os.getenv("VERCEL_BRANCH_URL", ""),
+        vercel_production_url=os.getenv("VERCEL_PROJECT_PRODUCTION_URL", ""),
+    )
 
     application.add_middleware(
         CORSMiddleware,

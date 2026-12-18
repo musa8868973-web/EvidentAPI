@@ -9,6 +9,8 @@ from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
+from app.core.security import build_allowed_origins
+
 # backend/app/core/config.py -> repository root is parents[3]
 _ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
@@ -65,16 +67,13 @@ class Settings(BaseSettings):
     @property
     def allowed_origins_list(self) -> list[str]:
         """Return normalized allowed browser origins for CORS and Origin checks."""
-        origins: list[str] = []
-        raw_items = [self.frontend_url, *self.additional_cors_origins.split(",")]
-        vercel_url = os.getenv("VERCEL_URL", "").strip()
-        if vercel_url:
-            raw_items.append(f"https://{vercel_url}")
-        for item in raw_items:
-            cleaned = item.strip().rstrip("/")
-            if cleaned and cleaned not in origins:
-                origins.append(cleaned)
-        return origins
+        return build_allowed_origins(
+            frontend_url=self.frontend_url,
+            additional_cors_origins=self.additional_cors_origins,
+            vercel_url=os.getenv("VERCEL_URL", ""),
+            vercel_branch_url=os.getenv("VERCEL_BRANCH_URL", ""),
+            vercel_production_url=os.getenv("VERCEL_PROJECT_PRODUCTION_URL", ""),
+        )
 
     @property
     def is_supabase_transaction_pooler(self) -> bool:

@@ -54,9 +54,11 @@ def test_supabase_transaction_pooler_disables_prepared_statements_and_enforces_s
     assert "sslmode=require" in settings.sync_database_url
 
 
-def test_allowed_origins_list_supports_vercel_url_and_extra_origins(
+def test_allowed_origins_list_supports_vercel_production_branch_and_preview(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("VERCEL_PROJECT_PRODUCTION_URL", "evidentapi.vercel.app")
+    monkeypatch.setenv("VERCEL_BRANCH_URL", "evidentapi-git-main-team.vercel.app")
     monkeypatch.setenv("VERCEL_URL", "evidentapi-preview.vercel.app")
     settings = Settings(
         _env_file=None,
@@ -65,20 +67,100 @@ def test_allowed_origins_list_supports_vercel_url_and_extra_origins(
         database_url="postgresql+asyncpg://u:p@localhost/db",
         redis_url="memory://",
         frontend_url="https://app.evidentapi.dev/",
-        additional_cors_origins="http://127.0.0.1:5173, http://localhost:5173",
+        additional_cors_origins="http://127.0.0.1:5173, *",
     )
     assert settings.allowed_origins_list == [
         "https://app.evidentapi.dev",
         "http://127.0.0.1:5173",
-        "http://localhost:5173",
+        "https://evidentapi.vercel.app",
+        "https://evidentapi-git-main-team.vercel.app",
         "https://evidentapi-preview.vercel.app",
     ]
-    assert is_valid_request_origin(
-        origin_header="https://evidentapi-preview.vercel.app",
+    for origin in settings.allowed_origins_list:
+        assert is_valid_request_origin(
+            origin_header=origin,
+            referer_header=None,
+            allowed_frontend_url=settings.frontend_url,
+            allowed_origins=settings.allowed_origins_list,
+        )
+    assert not is_valid_request_origin(
+        origin_header="https://evil.example.com",
         referer_header=None,
         allowed_frontend_url=settings.frontend_url,
         allowed_origins=settings.allowed_origins_list,
     )
+
+
+def test_bare_frontend_url_normalizes_to_https_and_rejects_unlisted_origins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("VERCEL_URL", raising=False)
+    monkeypatch.delenv("VERCEL_BRANCH_URL", raising=False)
+    monkeypatch.delenv("VERCEL_PROJECT_PRODUCTION_URL", raising=False)
+    settings = Settings(
+        _env_file=None,
+        app_secret_key="x" * 32,
+        encryption_key="y" * 32,
+        database_url="postgresql+asyncpg://u:p@localhost/db",
+        redis_url="memory://",
+        frontend_url="evidentapi.vercel.app",
+    )
+    assert settings.allowed_origins_list == ["https://evidentapi.vercel.app"]
+    assert is_valid_request_origin(
+        origin_header="https://evidentapi.vercel.app",
+        referer_header=None,
+        allowed_frontend_url=settings.frontend_url,
+        allowed_origins=settings.allowed_origins_list,
+    )
+    assert not is_valid_request_origin(
+        origin_header="https://other.vercel.app",
+        referer_header=None,
+        allowed_frontend_url=settings.frontend_url,
+        allowed_origins=settings.allowed_origins_list,
+    )
+
+
+async def test_require_origin_dependency_allows_vercel_production_url_and_blocks_evil(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from fastapi import Depends, FastAPI
+
+    from app.api.dependencies import require_origin
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("APP_SECRET_KEY", "x" * 32)
+    monkeypatch.setenv("ENCRYPTION_KEY", "y" * 32)
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@localhost/db")
+    monkeypatch.setenv("REDIS_URL", "memory://")
+    monkeypatch.delenv("FRONTEND_URL", raising=False)
+    monkeypatch.setenv("VERCEL_PROJECT_PRODUCTION_URL", "evidentapi-prod.vercel.app")
+    get_settings.cache_clear()
+
+    test_app = FastAPI()
+
+    @test_app.post("/probe")
+    def _probe(_: None = Depends(require_origin)) -> dict[str, bool]:
+        return {"ok": True}
+
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=test_app),
+            base_url="https://evidentapi-prod.vercel.app",
+        ) as client:
+            ok_res = await client.post(
+                "/probe",
+                headers={"Origin": "https://evidentapi-prod.vercel.app"},
+            )
+            assert ok_res.status_code == 200
+
+            bad_res = await client.post(
+                "/probe",
+                headers={"Origin": "https://attacker.example.com"},
+            )
+            assert bad_res.status_code == 403
+            assert bad_res.json()["detail"] == "Invalid request origin."
+    finally:
+        get_settings.cache_clear()
 
 
 async def test_memory_rate_limit_store_enforces_window() -> None:
