@@ -100,7 +100,7 @@ export function AppLayout({
           <img
             src="/favicon.png"
             alt="EvidentAPI"
-            className="h-7 w-7 rounded-md object-cover"
+            className="h-7 w-7 object-contain"
           />
           <span className="text-lg font-semibold tracking-tight text-white">EvidentAPI</span>
         </div>

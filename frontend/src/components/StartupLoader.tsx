@@ -64,13 +64,11 @@ export function StartupLoader({ isReady }: StartupLoaderProps) {
       }`}
     >
       <div className="animate-logo-pop flex flex-col items-center text-center">
-        <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-white/10 bg-nav-elevated shadow-lg sm:h-24 sm:w-24">
-          <img
-            src="/favicon.png"
-            alt="EvidentAPI"
-            className="h-14 w-14 rounded-lg object-contain sm:h-16 sm:w-16"
-          />
-        </div>
+        <img
+          src="/favicon.png"
+          alt="EvidentAPI"
+          className="h-20 w-20 object-contain sm:h-24 sm:w-24"
+        />
 
         <div
           aria-hidden="true"

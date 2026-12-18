@@ -39,7 +39,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
     <div className="flex min-h-screen bg-canvas">
       <div className="hidden w-96 flex-col justify-between bg-nav p-8 text-white lg:flex">
         <div className="flex items-center gap-2.5">
-          <img src="/favicon.png" alt="EvidentAPI" className="h-8 w-8 rounded-md" />
+          <img src="/favicon.png" alt="EvidentAPI" className="h-8 w-8 object-contain" />
           <span className="text-xl font-semibold tracking-tight">EvidentAPI</span>
         </div>
         <div>
@@ -57,7 +57,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
       <div className="flex flex-1 items-center justify-center p-6">
         <div className="w-full max-w-md rounded-2xl border border-hairline bg-card p-8 shadow-sm">
           <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-            <img src="/favicon.png" alt="EvidentAPI" className="h-7 w-7 rounded-md" />
+            <img src="/favicon.png" alt="EvidentAPI" className="h-7 w-7 object-contain" />
             <span className="text-lg font-semibold text-ink">EvidentAPI</span>
           </div>
 
