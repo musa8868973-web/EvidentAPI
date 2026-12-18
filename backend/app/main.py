@@ -1,6 +1,9 @@
 """FastAPI application entry point."""
 
+import os
+
 from fastapi import FastAPI, Request, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.router import api_router
@@ -63,6 +66,27 @@ def create_app() -> FastAPI:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={"detail": str(exc)},
         )
+
+    cors_origins: list[str] = []
+    raw_origins = [
+        os.getenv("FRONTEND_URL", "http://localhost:5173"),
+        *os.getenv("ADDITIONAL_CORS_ORIGINS", "").split(","),
+    ]
+    vercel_url = os.getenv("VERCEL_URL", "").strip()
+    if vercel_url:
+        raw_origins.append(f"https://{vercel_url}")
+    for origin in raw_origins:
+        cleaned = origin.strip().rstrip("/")
+        if cleaned and cleaned not in cors_origins:
+            cors_origins.append(cleaned)
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "X-CSRF-Token", "Authorization"],
+    )
 
     application.include_router(api_router)
     return application

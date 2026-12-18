@@ -115,18 +115,20 @@ def is_valid_request_origin(
     origin_header: str | None,
     referer_header: str | None,
     allowed_frontend_url: str,
+    allowed_origins: list[str] | tuple[str, ...] | None = None,
 ) -> bool:
     """Strictly validate request Origin (or Referer origin if Origin is absent)."""
-    expected = extract_origin(allowed_frontend_url)
-    if expected is None:
+    candidates = allowed_origins if allowed_origins is not None else [allowed_frontend_url]
+    expected_origins = [
+        normalized for item in candidates if (normalized := extract_origin(item)) is not None
+    ]
+    if not expected_origins:
         return False
 
-    if origin_header is not None:
-        actual = extract_origin(origin_header)
-        return actual is not None and hmac.compare_digest(actual, expected)
-
-    if referer_header is not None:
-        actual = extract_origin(referer_header)
-        return actual is not None and hmac.compare_digest(actual, expected)
-
-    return False
+    raw = origin_header if origin_header is not None else referer_header
+    if raw is None:
+        return False
+    actual = extract_origin(raw)
+    if actual is None:
+        return False
+    return any(hmac.compare_digest(actual, expected) for expected in expected_origins)

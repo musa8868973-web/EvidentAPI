@@ -26,6 +26,7 @@ def require_origin(
         origin_header=request.headers.get("origin"),
         referer_header=request.headers.get("referer"),
         allowed_frontend_url=settings.frontend_url,
+        allowed_origins=settings.allowed_origins_list,
     )
     if not valid:
         raise HTTPException(

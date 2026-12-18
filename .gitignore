@@ -31,3 +31,4 @@ Thumbs.db
 # Local data
 *.log
 *.sqlite3
+.vercel/

@@ -19,6 +19,7 @@ from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 
@@ -26,6 +27,16 @@ from app.core.config import get_settings
 @lru_cache
 def get_sync_engine() -> Engine:
     settings = get_settings()
+    connect_args = (
+        {"prepare_threshold": None} if settings.is_supabase_transaction_pooler else {}
+    )
+    if settings.should_use_null_pool:
+        return create_engine(
+            settings.sync_database_url,
+            poolclass=NullPool,
+            pool_pre_ping=True,
+            connect_args=connect_args,
+        )
     return create_engine(
         settings.sync_database_url,
         pool_pre_ping=True,
@@ -33,6 +44,7 @@ def get_sync_engine() -> Engine:
         max_overflow=settings.db_worker_max_overflow,
         pool_timeout=settings.db_pool_timeout_seconds,
         pool_recycle=settings.db_pool_recycle_seconds,
+        connect_args=connect_args,
     )
 
 

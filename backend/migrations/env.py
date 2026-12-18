@@ -23,8 +23,9 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
+    url, _ = get_settings().async_database_config
     context.configure(
-        url=get_settings().database_url,
+        url=url,
         target_metadata=target_metadata,
         literal_binds=True,
         compare_type=True,
@@ -40,7 +41,8 @@ def _do_run_migrations(connection: Connection) -> None:
 
 
 async def run_migrations_online() -> None:
-    engine = create_async_engine(get_settings().database_url, poolclass=pool.NullPool)
+    url, connect_args = get_settings().async_database_config
+    engine = create_async_engine(url, poolclass=pool.NullPool, connect_args=connect_args)
     async with engine.connect() as connection:
         await connection.run_sync(_do_run_migrations)
     await engine.dispose()

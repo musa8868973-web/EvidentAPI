@@ -47,7 +47,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
   }
 
-  const res = await fetch(`/api/v1${path}`, {
+  const res = await fetch(`${import.meta.env.VITE_API_BASE_URL ?? "/api/v1"}${path}`, {
     ...init,
     method,
     headers,

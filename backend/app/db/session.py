@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 
@@ -19,13 +20,22 @@ from app.core.config import get_settings
 @lru_cache
 def get_engine() -> AsyncEngine:
     settings = get_settings()
+    url, connect_args = settings.async_database_config
+    if settings.should_use_null_pool:
+        return create_async_engine(
+            url,
+            poolclass=NullPool,
+            pool_pre_ping=True,
+            connect_args=connect_args,
+        )
     return create_async_engine(
-        settings.database_url,
+        url,
         pool_pre_ping=True,
         pool_size=settings.db_api_pool_size,
         max_overflow=settings.db_api_max_overflow,
         pool_timeout=settings.db_pool_timeout_seconds,
         pool_recycle=settings.db_pool_recycle_seconds,
+        connect_args=connect_args,
     )
 
 

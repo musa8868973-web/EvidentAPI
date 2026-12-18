@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import time
 from collections.abc import AsyncIterator
 from functools import lru_cache
 from typing import Protocol
@@ -23,6 +24,40 @@ class AsyncRateLimitStore(Protocol):
     async def ttl(self, key: str) -> int: ...
 
 
+class InMemoryRateLimitStore:
+    """Process-local fixed-window store when REDIS_URL=memory:// (serverless fallback)."""
+
+    def __init__(self) -> None:
+        self._entries: dict[str, tuple[int, float]] = {}
+
+    async def incr(self, key: str) -> int:
+        now = time.monotonic()
+        count, expires_at = self._entries.get(key, (0, now + 60.0))
+        if expires_at <= now:
+            count = 0
+            expires_at = now + 60.0
+        count += 1
+        self._entries[key] = (count, expires_at)
+        return count
+
+    async def expire(self, key: str, seconds: int) -> bool:
+        count, _ = self._entries.get(key, (0, 0.0))
+        self._entries[key] = (count, time.monotonic() + seconds)
+        return True
+
+    async def ttl(self, key: str) -> int:
+        entry = self._entries.get(key)
+        if not entry:
+            return -1
+        remaining = int(entry[1] - time.monotonic())
+        return max(0, remaining)
+
+
+@lru_cache
+def get_memory_rate_limit_store() -> InMemoryRateLimitStore:
+    return InMemoryRateLimitStore()
+
+
 @lru_cache
 def get_redis_client() -> aioredis.Redis:
     """Lazily create the shared async Redis client."""
@@ -30,7 +65,11 @@ def get_redis_client() -> aioredis.Redis:
 
 
 async def get_redis() -> AsyncIterator[AsyncRateLimitStore]:
-    """FastAPI dependency yielding the async Redis client."""
+    """FastAPI dependency yielding Redis or the explicit memory:// fallback store."""
+    redis_url = get_settings().redis_url
+    if redis_url.startswith("memory://"):
+        yield get_memory_rate_limit_store()
+        return
     yield get_redis_client()
 
 
