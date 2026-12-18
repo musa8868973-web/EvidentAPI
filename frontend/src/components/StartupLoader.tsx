@@ -15,7 +15,7 @@ export function StartupLoader({ isReady }: StartupLoaderProps) {
 
   useEffect(() => {
     if (minDisplayDone) return;
-    const timer = window.setTimeout(() => setMinDisplayDone(true), 750);
+    const timer = window.setTimeout(() => setMinDisplayDone(true), 1000);
     return () => window.clearTimeout(timer);
   }, [minDisplayDone]);
 
