@@ -15,7 +15,7 @@ export function StartupLoader({ isReady }: StartupLoaderProps) {
 
   useEffect(() => {
     if (minDisplayDone) return;
-    const timer = window.setTimeout(() => setMinDisplayDone(true), 1000);
+    const timer = window.setTimeout(() => setMinDisplayDone(true), 1100);
     return () => window.clearTimeout(timer);
   }, [minDisplayDone]);
 
@@ -64,24 +64,17 @@ export function StartupLoader({ isReady }: StartupLoaderProps) {
       }`}
     >
       <div className="animate-logo-pop flex flex-col items-center text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-nav-elevated shadow-lg sm:h-20 sm:w-20">
+        <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-white/10 bg-nav-elevated shadow-lg sm:h-24 sm:w-24">
           <img
             src="/favicon.png"
             alt="EvidentAPI"
-            className="h-11 w-11 rounded-lg object-contain sm:h-14 sm:w-14"
+            className="h-14 w-14 rounded-lg object-contain sm:h-16 sm:w-16"
           />
         </div>
 
-        <div className="mt-4 text-lg font-semibold tracking-tight text-white sm:text-xl">
-          EvidentAPI
-        </div>
-        <p className="mt-1 text-xs text-white/60 sm:text-sm">
-          Reliability. Backed by Evidence.
-        </p>
-
         <div
           aria-hidden="true"
-          className="mt-6 h-1 w-32 overflow-hidden rounded-full bg-white/10 sm:w-40"
+          className="mt-6 h-1 w-28 overflow-hidden rounded-full bg-white/10 sm:w-32"
         >
           <div className="animate-loader-bar h-full w-1/3 rounded-full bg-teal" />
         </div>
