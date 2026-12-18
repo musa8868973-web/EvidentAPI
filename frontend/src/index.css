@@ -110,6 +110,37 @@ body {
   animation: evident-fade-in 160ms ease-out both;
 }
 
+@keyframes evident-logo-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes evident-loader-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(120%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.animate-logo-pop {
+  animation: evident-logo-pop 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-loader-bar {
+  animation: evident-loader-bar 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

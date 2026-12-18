@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, Route, Routes } from "react-router";
 
+import { StartupLoader } from "./components/StartupLoader";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
 import { DEMO_INCIDENTS, DEMO_MONITORS } from "./data/demoData";
@@ -41,11 +42,7 @@ function ProtectedWorkspace() {
   });
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-canvas text-sm text-ink-secondary">
-        Loading EvidentAPI…
-      </div>
-    );
+    return null;
   }
 
   if (!user && !demoMode) {
@@ -126,15 +123,25 @@ function ProtectedWorkspace() {
   );
 }
 
+function AppShell() {
+  const { isLoading } = useAuth();
+  return (
+    <>
+      <StartupLoader isReady={!isLoading} />
+      <Routes>
+        <Route path="/login" element={<AuthPage mode="login" />} />
+        <Route path="/register" element={<AuthPage mode="register" />} />
+        <Route path="/*" element={<ProtectedWorkspace />} />
+      </Routes>
+    </>
+  );
+}
+
 export default function App() {
   return (
     <ToastProvider>
       <AuthProvider>
-        <Routes>
-          <Route path="/login" element={<AuthPage mode="login" />} />
-          <Route path="/register" element={<AuthPage mode="register" />} />
-          <Route path="/*" element={<ProtectedWorkspace />} />
-        </Routes>
+        <AppShell />
       </AuthProvider>
     </ToastProvider>
   );
